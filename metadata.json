@@ -1,6 +1,5 @@
-
 {
-  "name": "Inventory App",
+  "name": "Inventory Apps",
   "description": "A comprehensive, mobile-first inventory and sales management system for small businesses with real-time profit analysis and stock tracking.",
   "requestFramePermissions": []
 }

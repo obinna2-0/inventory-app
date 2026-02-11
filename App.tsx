@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { UserRole, Product, Sale, View, Company, StaffMember } from './types';
+import { UserRole, Product, Sale, View, Company, StaffMember, PaymentEvent } from './types';
 import InventoryView from './components/Inventory';
 import SalesView from './components/Sales';
 import HistoryView from './components/History';
@@ -44,7 +44,6 @@ const App: React.FC = () => {
     const saved = localStorage.getItem('sk_products');
     if (saved) {
       const parsed = JSON.parse(saved);
-      // Migrate existing products that might lack lowStockAlertLevel
       return parsed.map((p: any) => ({
         ...p,
         lowStockAlertLevel: p.lowStockAlertLevel ?? 5
@@ -55,12 +54,22 @@ const App: React.FC = () => {
   
   const [sales, setSales] = useState<Sale[]>(() => {
     const saved = localStorage.getItem('sk_sales');
-    return saved ? JSON.parse(saved) : [];
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    // Migration for older sales without payments array
+    return parsed.map((s: any) => {
+      if (!s.payments) {
+        return {
+          ...s,
+          payments: s.amountPaid > 0 ? [{ id: `init-${s.id}`, amount: s.amountPaid, timestamp: s.timestamp }] : []
+        };
+      }
+      return s;
+    });
   });
   
   const [currentView, setCurrentView] = useState<View>('sales');
 
-  // Persistence Sync
   useEffect(() => {
     if (company) localStorage.setItem('sk_company', JSON.stringify(company));
     localStorage.setItem('sk_staff', JSON.stringify(staffList));
@@ -155,17 +164,27 @@ const App: React.FC = () => {
 
   const recordDebtPayment = (customerName: string, amount: number) => {
     setSales(prev => {
-      let remainingPayment = amount;
+      let remainingToRecord = amount;
+      const now = new Date().toISOString();
+
       return prev.map(sale => {
-        if (sale.customerInfo?.name === customerName && sale.paymentStatus === 'CREDIT') {
+        if (sale.customerInfo?.name === customerName && sale.paymentStatus === 'CREDIT' && remainingToRecord > 0) {
           const balance = sale.totalAmount - sale.amountPaid;
-          if (balance > 0 && remainingPayment > 0) {
-            const paymentToApply = Math.min(balance, remainingPayment);
+          if (balance > 0) {
+            const paymentToApply = Math.min(balance, remainingToRecord);
+            remainingToRecord -= paymentToApply;
+            
+            const newPaymentEvent: PaymentEvent = {
+              id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+              amount: paymentToApply,
+              timestamp: now
+            };
+
             const newAmountPaid = sale.amountPaid + paymentToApply;
-            remainingPayment -= paymentToApply;
             return {
               ...sale,
               amountPaid: newAmountPaid,
+              payments: [...sale.payments, newPaymentEvent],
               paymentStatus: newAmountPaid >= sale.totalAmount ? 'PAID' : 'CREDIT'
             };
           }
@@ -205,7 +224,7 @@ const App: React.FC = () => {
 
       <main className="flex-1 pb-24 overflow-x-hidden">
         <div className="max-w-4xl mx-auto p-4">
-          {currentView === 'sales' && <SalesView products={products} recordSale={recordSale} />}
+          {currentView === 'sales' && <SalesView role={currentUser.role} products={products} recordSale={recordSale} />}
           {currentView === 'inventory' && (
             <InventoryView 
               role={currentUser.role} 
