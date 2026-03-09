@@ -1,6 +1,8 @@
 
 import React, { useState } from 'react';
 import { Sale, UserRole } from '../types';
+import { downloadCSV } from '../src/utils/csv';
+import ReceiptModal from './ReceiptModal';
 
 interface HistoryProps {
   role: UserRole;
@@ -9,6 +11,7 @@ interface HistoryProps {
 
 const History: React.FC<HistoryProps> = ({ role, sales }) => {
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [viewingReceiptSale, setViewingReceiptSale] = useState<Sale | null>(null);
 
   // Flat list of payment events that happened on the selected date
   const paymentEntries = sales.flatMap(sale => 
@@ -17,11 +20,37 @@ const History: React.FC<HistoryProps> = ({ role, sales }) => {
       .map(p => ({ sale, payment: p }))
   );
 
+  const exportSalesToCSV = () => {
+    const headers = ['Date', 'Time', 'Items Sold', 'Quantity', 'Total Amount', 'Customer Details', 'Payment Status', 'Seller'];
+    const rows = sales.map(sale => {
+      const date = new Date(sale.timestamp);
+      return [
+        date.toLocaleDateString(),
+        date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        sale.items.map(i => i.name).join('; '),
+        sale.items.reduce((sum, i) => sum + i.quantity, 0).toString(),
+        sale.totalAmount.toString(),
+        sale.customerInfo ? `${sale.customerInfo.name} (${sale.customerInfo.phone || 'N/A'})` : 'N/A',
+        sale.paymentStatus,
+        sale.sellerName || 'System'
+      ];
+    });
+    downloadCSV(`sales_export_${new Date().toISOString().split('T')[0]}.csv`, headers, rows);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800">Cash Flow History</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-2xl font-bold text-slate-800">Cash Flow History</h2>
+            <button 
+              onClick={exportSalesToCSV}
+              className="bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider border border-emerald-100 hover:bg-emerald-100 transition-all flex items-center gap-2"
+            >
+              <i className="fas fa-file-csv"></i> Export Sales to CSV
+            </button>
+          </div>
           <p className="text-sm text-slate-500">Payments received on this day</p>
         </div>
         <div className="relative">
@@ -93,12 +122,28 @@ const History: React.FC<HistoryProps> = ({ role, sales }) => {
                       <span className="text-slate-400 font-bold">₦{item.sellingPrice.toLocaleString()}</span>
                     </div>
                   ))}
+                  
+                  <div className="pt-2 flex justify-end">
+                    <button 
+                      onClick={() => setViewingReceiptSale(sale)}
+                      className="text-[10px] font-black uppercase text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-lg hover:bg-indigo-100 transition-all flex items-center gap-2"
+                    >
+                      <i className="fas fa-file-invoice"></i> View Receipt
+                    </button>
+                  </div>
                 </div>
               </div>
             );
           })
         )}
       </div>
+
+      {viewingReceiptSale && (
+        <ReceiptModal 
+          sale={viewingReceiptSale} 
+          onClose={() => setViewingReceiptSale(null)} 
+        />
+      )}
     </div>
   );
 };

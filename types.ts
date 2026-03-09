@@ -15,12 +15,19 @@ export interface StaffMember {
   password: string;
   role: UserRole;
   permissions: View[];
+  passwordChanged?: boolean;
 }
 
 export interface Company {
   name: string;
   adminPassword: string;
   isRegistered: boolean;
+}
+
+export interface Category {
+  id: string;
+  categoryName: string;
+  createdAt: string;
 }
 
 export interface Product {
@@ -30,6 +37,7 @@ export interface Product {
   costPrice: number;
   sellingPrice: number;
   lowStockAlertLevel: number;
+  categoryId?: string;
 }
 
 export interface SaleItem {
@@ -67,4 +75,17 @@ export interface Sale {
   isManual?: boolean;
 }
 
-export type View = 'inventory' | 'sales' | 'history' | 'analysis' | 'staff' | 'debtors';
+export type View = 'home' | 'inventory' | 'sales' | 'history' | 'analysis' | 'staff' | 'debtors' | 'ledger' | 'settings' | 'manual_entry';
+
+export type LedgerEntryType = 'SALE' | 'DEBTOR_PAYMENT' | 'RESTOCK' | 'MANUAL_INCOME' | 'MANUAL_EXPENSE';
+export type LedgerDirection = 'IN' | 'OUT';
+
+export interface LedgerEntry {
+  id: string;
+  timestamp: string;
+  type: LedgerEntryType;
+  description: string;
+  amount: number;
+  direction: LedgerDirection;
+  runningBalance: number;
+}
