@@ -30,12 +30,23 @@ const App: React.FC = () => {
     if (!saved) return [];
     try {
       const parsed: StaffMember[] = JSON.parse(saved);
-      // Migration: Ensure all users have settings permission
+      // Migration: Ensure all users have required permissions
       return parsed.map(s => {
-        if (!s.permissions.includes('settings')) {
-          return { ...s, permissions: [...s.permissions, 'settings'] as View[] };
+        let updatedPerms = [...s.permissions];
+        let changed = false;
+        
+        if (!updatedPerms.includes('settings')) {
+          updatedPerms.push('settings');
+          changed = true;
         }
-        return s;
+        
+        // Ensure admins have ledger permission
+        if (s.role === UserRole.ADMIN && !updatedPerms.includes('ledger')) {
+          updatedPerms.push('ledger');
+          changed = true;
+        }
+        
+        return changed ? { ...s, permissions: updatedPerms as View[] } : s;
       });
     } catch (e) {
       return [];
@@ -50,9 +61,22 @@ const App: React.FC = () => {
         const list: StaffMember[] = JSON.parse(savedStaff);
         const user = list.find(s => s.id === savedUserId);
         if (user) {
-          // Migration: Ensure all users have settings permission
-          if (!user.permissions.includes('settings')) {
-            return { ...user, permissions: [...user.permissions, 'settings'] as View[] };
+          // Migration: Ensure all users have required permissions
+          let updatedPerms = [...user.permissions];
+          let changed = false;
+          
+          if (!updatedPerms.includes('settings')) {
+            updatedPerms.push('settings');
+            changed = true;
+          }
+          
+          if (user.role === UserRole.ADMIN && !updatedPerms.includes('ledger')) {
+            updatedPerms.push('ledger');
+            changed = true;
+          }
+          
+          if (changed) {
+            return { ...user, permissions: updatedPerms as View[] };
           }
           return user;
         }
